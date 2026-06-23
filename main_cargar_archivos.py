@@ -18,10 +18,10 @@ class ControlSeleccionarArchivos(ctk.CTk):
     def __init__(self):
         super().__init__()
 
-        """ CONFIGURACION DE LA VENTANA Y LOS FRAMES"""
+        """ CONFIGURACION DE LA VENTANA Y LOS FRAMES """
 
         # Configuración de la ventana
-        self.title("Control Principal de Datos")
+        self.title("Tiempos Caídos de Producción")
         self.geometry("600x320")
         self.resizable(False, False)
 
@@ -31,31 +31,30 @@ class ControlSeleccionarArchivos(ctk.CTk):
 
         # --- TÍTULO ---
         self.titulo = ctk.CTkLabel(
-            self, text="Selección de Archivos", font=ctk.CTkFont(size=20, weight="bold")
+            self, text="Selección de Archivos de Interrupciones:", font=ctk.CTkFont(size=20, weight="bold")
         )
         self.titulo.pack(pady=20)
 
-        # --- SECCIÓN: ARCHIVO ORIGEN ---
+        # --- ARCHIVO ORIGEN ---
         self.frame_origen = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_origen.pack(fill="x", padx=30, pady=10)  # <--
+        self.frame_origen.pack(fill="x", padx=30, pady=10)
 
         self.entry_origen = ctk.CTkEntry(
             self.frame_origen,
             placeholder_text="Selecciona el archivo de origen...",
             textvariable=self.ruta_origen,
-            width=400,
+            width=320,
         )
         self.entry_origen.pack(side="left", padx=(0, 10))
 
         self.btn_origen = ctk.CTkButton(
             self.frame_origen,
-            text="Archivo Origen",
-            width=100,
+            text="📂 Seleccionar Origen de Datos  ",
             command=self.seleccionar_origen,
         )
         self.btn_origen.pack(side="right")
 
-        # --- SECCIÓN: ARCHIVO DESTINO ---
+        # --- ARCHIVO DESTINO ---
         self.frame_destino = ctk.CTkFrame(self, fg_color="transparent")
         self.frame_destino.pack(fill="x", padx=30, pady=10)
 
@@ -63,25 +62,24 @@ class ControlSeleccionarArchivos(ctk.CTk):
             self.frame_destino,
             placeholder_text="Selecciona el archivo de destino...",
             textvariable=self.ruta_destino,
-            width=400,
+            width=320,
         )
         self.entry_destino.pack(side="left", padx=(0, 10))
 
         self.btn_destino = ctk.CTkButton(
             self.frame_destino,
-            text="Archivo Destino",
-            width=100,
+            text="📂 Seleccionar Destino de Datos",
             command=self.seleccionar_destino,
         )
         self.btn_destino.pack(side="right")
 
-        # --- SECCIÓN: SELECCIÓN DE MES (1 al 12) ---
+        # --- SELECCIÓN DE MES (1 al 12) ---
         self.frame_mes = ctk.CTkFrame(self, fg_color="transparent")
         self.frame_mes.pack(fill="x", padx=30, pady=10)
 
         self.label_mes = ctk.CTkLabel(
             self.frame_mes,
-            text="Selecciona el mes a filtrar:",
+            text="Selecciona el mes que deseas filtrar:",
             font=ctk.CTkFont(size=14, weight="normal"),
         )
         self.label_mes.pack(side="left", padx=(0, 15))
@@ -89,7 +87,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
         lista_meses = [str(i) for i in range(1, 13)]
 
         self.select_mes = ctk.CTkOptionMenu(
-            self.frame_mes, values=lista_meses, width=90
+            self.frame_mes, values=lista_meses, width=80, anchor="center"
         )
         self.select_mes.pack(side="left")
         self.select_mes.set("Mes")  # Muestra "Mes" al iniciar
@@ -97,7 +95,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
         # --- BOTÓN PRINCIPAL: PROCESAR ---
         self.btn_procesar = ctk.CTkButton(
             self,
-            text="Iniciar Transferencia",
+            text="▶ Iniciar Transferencia y Filtrado de Datos",
             fg_color="#2ecc71",
             hover_color="#27ae60",
             text_color="white",
@@ -127,7 +125,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
             else:
                 # Mostrar error si no cumple la regla
                 messagebox.showerror(
-                    "Archivo no admitido",
+                    "Error: Archivo no admitido",
                     "El archivo seleccionado debe ser obligatoriamente un formato de Excel (.xlsx|.xls)",
                 )
 
@@ -152,27 +150,28 @@ class ControlSeleccionarArchivos(ctk.CTk):
             else:
                 # Mostrar error si no cumple la regla
                 messagebox.showerror(
-                    "Archivo no admitido",
+                    "Error: Archivo no admitido",
                     "El archivo debe seguir estrictamente la estructura:\n"
                     "INTERRUPCIONES-MES-AÑO.xlsx\n\n"
                     "Ejemplo: INTERRUPCIONES-MAYO-2026.xlsx",
                 )
 
-    """GUARDA LA RUTA DE LOS DOS ARCHIVOS"""
+    """ PROCESAR LOS DATOS DEL FRAME """
 
     def procesar_datos(self):
         origen = self.ruta_origen.get()
         destino = self.ruta_destino.get()
 
-        # Validación básica de campos vacíos
+        # Validación básica de campos vacíos de los archivos
         if not origen or not destino:
             messagebox.showerror(
-                "Error: campos vacíos", "Por favor selecciona ambos archivos."
+                "Error: Campos vacíos", "Por favor selecciona ambos archivos."
             )
             return
 
         # Validación del mes indicativo
         mes_seleccionado = self.select_mes.get()
+
         if mes_seleccionado == "Mes":
             messagebox.showerror(
                 "Error: Mes no seleccionado",
@@ -181,10 +180,11 @@ class ControlSeleccionarArchivos(ctk.CTk):
             return
 
         mes_seleccionado = int(mes_seleccionado)
+
         """AQUI LOGICA PARA LLAMAR A FUNCION DE FILTRADO"""
+        print(mes_seleccionado)
 
-
-# Ejecución de la aplicación
+# --- Ejecución de la aplicación ---
 if __name__ == "__main__":
     app = ControlSeleccionarArchivos()
     app.mainloop()
