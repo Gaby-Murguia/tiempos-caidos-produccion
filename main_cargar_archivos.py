@@ -6,7 +6,7 @@ from tkinter import messagebox
 import re
 import os
 
-# from procesador import copiar_tabla_filtrada
+from copiar_tabla_filtrada import copiar_tabla_filtrada
 
 # Configuración del tema visual (Estilo moderno)
 ctk.set_appearance_mode("System")  # Detecta si usas modo oscuro o claro en tu PC
@@ -111,38 +111,42 @@ class ControlSeleccionarArchivos(ctk.CTk):
         # Abre el explorador para buscar archivos de Excel
         archivo = filedialog.askopenfilename(
             title="Seleccionar archivo de origen",
-            filetypes=[("Archivos de Excel", "*.xlsx *.xls")],
+            filetypes=[("Archivos de Excel", "*.xls")],
         )
         if archivo:
             # Extraer solo el nombre del archivo (sin la ruta de carpetas)
             nombre_archivo = os.path.basename(archivo)
-            # Especificar formato del nombre del archivo
-            patron = r"^.*\.(xlsx|xls)$"
+            # Especificar formatos del nombre del archivo
+            patron = r".*\.(xls)$"
+            patron_error = r"^INTERRUPCIONES-[a-zA-Z]+-\d{2,4}\.(xls)$"
 
-            # Validar si coincide con el formato
-            if re.match(patron, nombre_archivo, flags=re.IGNORECASE):
+            # Validar si coincide con el formato y es diferente al formato de archivo de destino
+            if re.match(patron, nombre_archivo, flags=re.IGNORECASE) and not re.match(patron_error, nombre_archivo, flags=re.IGNORECASE) :
                 self.ruta_origen.set(archivo)
+                
             else:
                 # Mostrar error si no cumple la regla
                 messagebox.showerror(
                     "Error: Archivo no admitido",
-                    "El archivo seleccionado debe ser obligatoriamente un formato de Excel (.xlsx|.xls)",
+                    "\n\nEl archivo seleccionado debe ser obligatoriamente un formato de Excel (.xls)."
                 )
+                self.entry_origen.delete(0, "end")
 
     # DESTINO
     def seleccionar_destino(self):
         # Abre el explorador para buscar archivos de Excel
         archivo = filedialog.askopenfilename(
             title="Seleccionar archivo de destino",
-            filetypes=[("Archivos de Excel", "*.xlsx *.xls")],
+            filetypes=[("Archivos de Excel", "*.xlsx")],
         )
 
         # Comprobar que el archivo de destino sea el correcto
         if archivo:
             # Extraer solo el nombre del archivo (sin la ruta de carpetas)
             nombre_archivo = os.path.basename(archivo)
+            
             # Especificar formato del nombre del archivo
-            patron = r"^INTERRUPCIONES-[a-zA-Z]+-\d{4}\.(xlsx|xls)$"
+            patron = r"^INTERRUPCIONES-[a-zA-Z]+-\d{2,4}\.(xlsx)$"
 
             # Validar si coincide con el formato
             if re.match(patron, nombre_archivo, flags=re.IGNORECASE):
@@ -153,8 +157,10 @@ class ControlSeleccionarArchivos(ctk.CTk):
                     "Error: Archivo no admitido",
                     "El archivo debe seguir estrictamente la estructura:\n"
                     "INTERRUPCIONES-MES-AÑO.xlsx\n\n"
-                    "Ejemplo: INTERRUPCIONES-MAYO-2026.xlsx",
+                    "Ejemplo 1: INTERRUPCIONES-MAYO-2026.xlsx\n"
+                    "Ejemplo 2: INTERRUPCIONES-MAY-26.xlsx",
                 )
+                self.entry_destino.delete(0, "end")
 
     """ PROCESAR LOS DATOS DEL FRAME """
 
@@ -165,7 +171,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
         # Validación básica de campos vacíos de los archivos
         if not origen or not destino:
             messagebox.showerror(
-                "Error: Campos vacíos", "Por favor selecciona ambos archivos."
+                "Error: campos vacíos", "Por favor selecciona ambos archivos."
             )
             return
 
@@ -181,8 +187,21 @@ class ControlSeleccionarArchivos(ctk.CTk):
 
         mes_seleccionado = int(mes_seleccionado)
 
-        """AQUI LOGICA PARA LLAMAR A FUNCION DE FILTRADO"""
-        print(mes_seleccionado)
+        # Lógica para llamar a la función de filtrado
+        try:
+            copiar_tabla_filtrada(origen, destino, mes_seleccionado)
+            messagebox.showinfo(
+                "Proceso Completado", "Los datos han sido procesados y transferidos exitosamente."
+            )
+            self.select_mes.set("Mes")  # Muestra "Mes" al iniciar
+            self.entry_origen.delete(0, "end")
+            self.entry_destino.delete(0, "end")
+        except Exception as e:
+            messagebox.showerror("Error al procesar datos", f"Ocurrió un error: {e} ")
+            self.select_mes.set("Mes")
+            self.entry_origen.delete(0, "end")
+            self.entry_destino.delete(0, "end")
+
 
 # --- Ejecución de la aplicación ---
 if __name__ == "__main__":
