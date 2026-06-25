@@ -1,5 +1,3 @@
-# main_cargar_archivos.py
-
 import customtkinter as ctk
 from tkinter import filedialog
 from tkinter import messagebox
@@ -22,12 +20,22 @@ class ControlSeleccionarArchivos(ctk.CTk):
 
         # Configuración de la ventana
         self.title("Tiempos Caídos de Producción")
-        self.geometry("600x320")
+        self.geometry("600x380")  # Aumenté ligeramente la altura para que quepa la nueva caja
         self.resizable(False, False)
 
-        # Variables para almacenar las rutas de los archivos
+        # Variables para almacenar las rutas de los archivos y el número de mes
         self.ruta_origen = ctk.StringVar()
         self.ruta_destino = ctk.StringVar()
+        self.mes_numero_var = ctk.StringVar(value="-")  # Variable para la caja del número del mes
+        self.mes_texto_var = ctk.StringVar(value="-")  # Variable para la caja del string del mes
+
+
+        # Diccionario global para la conversión de meses
+        self.meses_a_numeros = {
+            "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6,
+            "julio": 7, "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10, 
+            "noviembre": 11, "diciembre": 12
+        }
 
         # --- TÍTULO ---
         self.titulo = ctk.CTkLabel(
@@ -73,25 +81,40 @@ class ControlSeleccionarArchivos(ctk.CTk):
         )
         self.btn_destino.pack(side="right")
 
-        # --- SELECCIÓN DE MES (1 al 12) ---
+        # --- Mostrar el mes a actualizar segun el nombre del archivo ---
+        # Quitamos fill="x" para que el frame solo mida lo necesario y se centre automáticamente en la ventana
         self.frame_mes = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_mes.pack(fill="x", padx=30, pady=10)
+        self.frame_mes.pack(pady=10) 
 
-        self.label_mes = ctk.CTkLabel(
+        # Numero (Etiqueta)
+        self.lbl_mes = ctk.CTkLabel(
+            self.frame_mes, 
+            text="🗓️ Mes detectado para actualizar:", 
+            font=ctk.CTkFont(size=17)
+        )
+        # Al usar side="left" dentro de un frame centrado, todos los elementos se forman horizontalmente uno tras otro
+        self.lbl_mes.pack(side="left", padx=(20, 10))
+
+        # Caja de Número
+        self.entry_mes_numero = ctk.CTkEntry(
             self.frame_mes,
-            text="Selecciona el mes que deseas filtrar:",
-            font=ctk.CTkFont(size=14, weight="normal"),
+            textvariable=self.mes_numero_var,
+            width=60,
+            justify="center",
+            state="readonly"
         )
-        self.label_mes.pack(side="left", padx=(0, 15))
+        self.entry_mes_numero.pack(side="left")
 
-        lista_meses = [str(i) for i in range(1, 13)]
-
-        self.select_mes = ctk.CTkOptionMenu(
-            self.frame_mes, values=lista_meses, width=80, anchor="center"
+        # Caja de Texto
+        self.entry_mes_texto = ctk.CTkEntry(
+            self.frame_mes,
+            textvariable=self.mes_texto_var,
+            width=100,
+            justify="center",
+            state="readonly"
         )
-        self.select_mes.pack(side="left")
-        self.select_mes.set("Mes")  # Muestra "Mes" al iniciar
-
+        self.entry_mes_texto.pack(side="left", padx=(20, 0)) 
+        
         # --- BOTÓN PRINCIPAL: PROCESAR ---
         self.btn_procesar = ctk.CTkButton(
             self,
@@ -102,90 +125,86 @@ class ControlSeleccionarArchivos(ctk.CTk):
             font=ctk.CTkFont(weight="bold"),
             command=self.procesar_datos,
         )
-        self.btn_procesar.pack(pady=30, ipadx=20, ipady=5)
+        self.btn_procesar.pack(pady=25, ipadx=20, ipady=5)
 
     """ Metodos para seleccionar LA RUTA el origen y el destino """
 
     # ORIGEN
     def seleccionar_origen(self):
-        # Abre el explorador para buscar archivos de Excel
         archivo = filedialog.askopenfilename(
             title="Seleccionar archivo de origen",
             filetypes=[("Archivos de Excel", "*.xls")],
         )
         if archivo:
-            # Extraer solo el nombre del archivo (sin la ruta de carpetas)
-            nombre_archivo = os.path.basename(archivo)
-            # Especificar formatos del nombre del archivo
-            patron = r".*\.(xls)$"
-            patron_error = r"^INTERRUPCIONES-[a-zA-Z]+-\d{2,4}\.(xls)$"
 
-            # Validar si coincide con el formato y es diferente al formato de archivo de destino
-            if re.match(patron, nombre_archivo, flags=re.IGNORECASE) and not re.match(patron_error, nombre_archivo, flags=re.IGNORECASE) :
+            meses = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre"
+            nombre_archivo = os.path.basename(archivo)
+
+            patron = r".*\.(xls)$"
+            patron_error = rf"^INTERRUPCIONES-(?:{meses})-\d{{2,4}}\.(xlsx)$"
+
+            if re.match(patron, nombre_archivo, flags=re.IGNORECASE) and not re.match(patron_error, nombre_archivo, flags=re.IGNORECASE):
                 self.ruta_origen.set(archivo)
-                
             else:
-                # Mostrar error si no cumple la regla
                 messagebox.showerror(
                     "Error: Archivo no admitido",
-                    "\n\nEl archivo seleccionado debe ser obligatoriamente un formato de Excel (.xls)."
+                    "El archivo seleccionado debe ser obligatoriamente un formato de Excel (.xls)."
                 )
-                self.entry_origen.delete(0, "end")
+                self.ruta_origen.set("")
 
     # DESTINO
     def seleccionar_destino(self):
-        # Abre el explorador para buscar archivos de Excel
         archivo = filedialog.askopenfilename(
             title="Seleccionar archivo de destino",
             filetypes=[("Archivos de Excel", "*.xlsx")],
         )
 
-        # Comprobar que el archivo de destino sea el correcto
         if archivo:
-            # Extraer solo el nombre del archivo (sin la ruta de carpetas)
+            
+            meses = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre"
             nombre_archivo = os.path.basename(archivo)
             
-            # Especificar formato del nombre del archivo
-            patron = r"^INTERRUPCIONES-[a-zA-Z]+-\d{2,4}\.(xlsx)$"
+            patron = rf"^INTERRUPCIONES-(?:{meses})-\d{{2,4}}\.(xlsx)$"
 
-            # Validar si coincide con el formato
             if re.match(patron, nombre_archivo, flags=re.IGNORECASE):
                 self.ruta_destino.set(archivo)
+                
+                # --- EXTRACCIÓN INMEDIATA AL SELECCIONAR EL ARCHIVO ---
+                partes = nombre_archivo.split("-")
+                mes_texto = partes[1].lower()
+                numero_mes = self.meses_a_numeros[mes_texto]
+                
+                # Seteamos el número directamente en la caja de texto
+                self.mes_numero_var.set(str(numero_mes))
+                self.mes_texto_var.set(str(mes_texto))
+
             else:
-                # Mostrar error si no cumple la regla
                 messagebox.showerror(
                     "Error: Archivo no admitido",
                     "El archivo debe seguir estrictamente la estructura:\n"
-                    "INTERRUPCIONES-MES-AÑO.xlsx\n\n"
+                    "INTERRUPCIONES-MES(completo)-AÑO.xlsx\n\n"
                     "Ejemplo 1: INTERRUPCIONES-MAYO-2026.xlsx\n"
-                    "Ejemplo 2: INTERRUPCIONES-MAY-26.xlsx",
+                    "Ejemplo 2: INTERRUPCIONES-Junio-26.xlsx",
                 )
-                self.entry_destino.delete(0, "end")
+
+                self.ruta_destino.set("")
+                self.mes_numero_var.set("-")  # Resetea el indicador si hay error
+                self.mes_texto_var.set("-")  # Resetea el indicador si hay error
+
 
     """ PROCESAR LOS DATOS DEL FRAME """
-
     def procesar_datos(self):
         origen = self.ruta_origen.get()
         destino = self.ruta_destino.get()
 
-        # Validación básica de campos vacíos de los archivos
         if not origen or not destino:
             messagebox.showerror(
                 "Error: campos vacíos", "Por favor selecciona ambos archivos."
             )
             return
 
-        # Validación del mes indicativo
-        mes_seleccionado = self.select_mes.get()
-
-        if mes_seleccionado == "Mes":
-            messagebox.showerror(
-                "Error: Mes no seleccionado",
-                "Por favor, selecciona un número de mes válido (1 al 12) antes de continuar.",
-            )
-            return
-
-        mes_seleccionado = int(mes_seleccionado)
+        # Recuperamos el número del mes
+        mes_seleccionado = int(self.mes_numero_var.get())
 
         # Lógica para llamar a la función de filtrado
         try:
@@ -193,14 +212,20 @@ class ControlSeleccionarArchivos(ctk.CTk):
             messagebox.showinfo(
                 "Proceso Completado", "Los datos han sido procesados y transferidos exitosamente."
             )
-            self.select_mes.set("Mes")  # Muestra "Mes" al iniciar
-            self.entry_origen.delete(0, "end")
-            self.entry_destino.delete(0, "end")
+            # Limpieza y restauración de controles
+            self.ruta_origen.set("")
+            self.ruta_destino.set("")
+            self.mes_numero_var.set("-")
+            self.mes_texto_var.set("-")
+
+
         except Exception as e:
             messagebox.showerror("Error al procesar datos", f"Ocurrió un error: {e} ")
-            self.select_mes.set("Mes")
-            self.entry_origen.delete(0, "end")
-            self.entry_destino.delete(0, "end")
+            self.ruta_origen.set("")
+            self.ruta_destino.set("")
+            self.mes_numero_var.set("-")
+            self.mes_texto_var.set("-")
+
 
 
 # --- Ejecución de la aplicación ---
