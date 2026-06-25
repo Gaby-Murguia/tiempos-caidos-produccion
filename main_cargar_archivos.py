@@ -20,8 +20,9 @@ class ControlSeleccionarArchivos(ctk.CTk):
 
         # Configuración de la ventana
         self.title("Tiempos Caídos de Producción")
-        self.geometry("600x380")  # Aumenté ligeramente la altura para que quepa la nueva caja
+        self.geometry("600x300")  
         self.resizable(False, False)
+        self.iconbitmap("resources/eeo.ico")
 
         # Variables para almacenar las rutas de los archivos y el número de mes
         self.ruta_origen = ctk.StringVar()
@@ -82,9 +83,10 @@ class ControlSeleccionarArchivos(ctk.CTk):
         self.btn_destino.pack(side="right")
 
         # --- Mostrar el mes a actualizar segun el nombre del archivo ---
+
         # Quitamos fill="x" para que el frame solo mida lo necesario y se centre automáticamente en la ventana
         self.frame_mes = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_mes.pack(pady=10) 
+        self.frame_mes.pack(fill="x",padx=10, pady=10) 
 
         # Numero (Etiqueta)
         self.lbl_mes = ctk.CTkLabel(
@@ -99,21 +101,21 @@ class ControlSeleccionarArchivos(ctk.CTk):
         self.entry_mes_numero = ctk.CTkEntry(
             self.frame_mes,
             textvariable=self.mes_numero_var,
-            width=60,
+            width=40,
             justify="center",
             state="readonly"
         )
-        self.entry_mes_numero.pack(side="left")
+        self.entry_mes_numero.pack(padx=40 ,side="left")
 
         # Caja de Texto
         self.entry_mes_texto = ctk.CTkEntry(
             self.frame_mes,
             textvariable=self.mes_texto_var,
-            width=100,
+            width=125,
             justify="center",
             state="readonly"
         )
-        self.entry_mes_texto.pack(side="left", padx=(20, 0)) 
+        self.entry_mes_texto.pack(side="left") 
         
         # --- BOTÓN PRINCIPAL: PROCESAR ---
         self.btn_procesar = ctk.CTkButton(
@@ -176,7 +178,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
                 
                 # Seteamos el número directamente en la caja de texto
                 self.mes_numero_var.set(str(numero_mes))
-                self.mes_texto_var.set(str(mes_texto))
+                self.mes_texto_var.set(str(mes_texto).upper())
 
             else:
                 messagebox.showerror(

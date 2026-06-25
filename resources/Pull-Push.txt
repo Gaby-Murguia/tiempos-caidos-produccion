@@ -2,3 +2,8 @@ PUSH
 git add .
 git commit -m "Escribe aquí un mensaje sobre tus cambios"
 git push origin main
+
+PULL
+git remote add origin https://github.com
+git pull origin main
+
