@@ -20,27 +20,42 @@ class ControlSeleccionarArchivos(ctk.CTk):
 
         # Configuración de la ventana
         self.title("Tiempos Caídos de Producción")
-        self.geometry("600x300")  
+        self.geometry("600x300")
         self.resizable(False, False)
         self.iconbitmap("resources/eeo.ico")
 
         # Variables para almacenar las rutas de los archivos y el número de mes
         self.ruta_origen = ctk.StringVar()
         self.ruta_destino = ctk.StringVar()
-        self.mes_numero_var = ctk.StringVar(value="-")  # Variable para la caja del número del mes
-        self.mes_texto_var = ctk.StringVar(value="-")  # Variable para la caja del string del mes
-
+        self.mes_numero_var = ctk.StringVar(
+            value="-"
+        )  # Variable para la caja del número del mes
+        self.mes_texto_var = ctk.StringVar(
+            value="-"
+        )  # Variable para la caja del string del mes
 
         # Diccionario global para la conversión de meses
         self.meses_a_numeros = {
-            "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6,
-            "julio": 7, "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10, 
-            "noviembre": 11, "diciembre": 12
+            "enero": 1,
+            "febrero": 2,
+            "marzo": 3,
+            "abril": 4,
+            "mayo": 5,
+            "junio": 6,
+            "julio": 7,
+            "agosto": 8,
+            "septiembre": 9,
+            "setiembre": 9,
+            "octubre": 10,
+            "noviembre": 11,
+            "diciembre": 12,
         }
 
         # --- TÍTULO ---
         self.titulo = ctk.CTkLabel(
-            self, text="Selección de Archivos de Interrupciones:", font=ctk.CTkFont(size=20, weight="bold")
+            self,
+            text="Selección de Archivos de Interrupciones:",
+            font=ctk.CTkFont(size=20, weight="bold"),
         )
         self.titulo.pack(pady=20)
 
@@ -83,29 +98,32 @@ class ControlSeleccionarArchivos(ctk.CTk):
         self.btn_destino.pack(side="right")
 
         # --- Mostrar el mes a actualizar segun el nombre del archivo ---
-
-        # Quitamos fill="x" para que el frame solo mida lo necesario y se centre automáticamente en la ventana
         self.frame_mes = ctk.CTkFrame(self, fg_color="transparent")
-        self.frame_mes.pack(fill="x",padx=10, pady=10) 
+        self.frame_mes.pack(fill="x", padx=10, pady=10)
+
+        # Icono de calendario
+        self.lbl_mes = ctk.CTkLabel(self.frame_mes, text="🗓️", font=ctk.CTkFont(size=25))
+        # Al usar side="left" dentro de un frame centrado, todos los elementos se forman horizontalmente uno tras otro
+        self.lbl_mes.pack(side="left", padx=(20, 0))
 
         # Numero (Etiqueta)
         self.lbl_mes = ctk.CTkLabel(
-            self.frame_mes, 
-            text="🗓️ Mes detectado para actualizar:", 
-            font=ctk.CTkFont(size=17)
+            self.frame_mes,
+            text="Mes detectado para actualizar:",
+            font=ctk.CTkFont(size=17),
         )
         # Al usar side="left" dentro de un frame centrado, todos los elementos se forman horizontalmente uno tras otro
-        self.lbl_mes.pack(side="left", padx=(20, 10))
+        self.lbl_mes.pack(side="left", padx=(0, 9))
 
         # Caja de Número
         self.entry_mes_numero = ctk.CTkEntry(
             self.frame_mes,
             textvariable=self.mes_numero_var,
-            width=40,
+            width=45,
             justify="center",
-            state="readonly"
+            state="readonly",
         )
-        self.entry_mes_numero.pack(padx=40 ,side="left")
+        self.entry_mes_numero.pack(padx=(39,25), side="left")
 
         # Caja de Texto
         self.entry_mes_texto = ctk.CTkEntry(
@@ -113,10 +131,10 @@ class ControlSeleccionarArchivos(ctk.CTk):
             textvariable=self.mes_texto_var,
             width=125,
             justify="center",
-            state="readonly"
+            state="readonly",
         )
-        self.entry_mes_texto.pack(side="left") 
-        
+        self.entry_mes_texto.pack(side="left")
+
         # --- BOTÓN PRINCIPAL: PROCESAR ---
         self.btn_procesar = ctk.CTkButton(
             self,
@@ -138,19 +156,20 @@ class ControlSeleccionarArchivos(ctk.CTk):
             filetypes=[("Archivos de Excel", "*.xls")],
         )
         if archivo:
-
             meses = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre"
             nombre_archivo = os.path.basename(archivo)
 
             patron = r".*\.(xls)$"
             patron_error = rf"^INTERRUPCIONES-(?:{meses})-\d{{2,4}}\.(xlsx)$"
 
-            if re.match(patron, nombre_archivo, flags=re.IGNORECASE) and not re.match(patron_error, nombre_archivo, flags=re.IGNORECASE):
+            if re.match(patron, nombre_archivo, flags=re.IGNORECASE) and not re.match(
+                patron_error, nombre_archivo, flags=re.IGNORECASE
+            ):
                 self.ruta_origen.set(archivo)
             else:
                 messagebox.showerror(
                     "Error: Archivo no admitido",
-                    "El archivo seleccionado debe ser obligatoriamente un formato de Excel (.xls)."
+                    "El archivo seleccionado debe ser obligatoriamente un formato de Excel (.xls).",
                 )
                 self.ruta_origen.set("")
 
@@ -162,20 +181,19 @@ class ControlSeleccionarArchivos(ctk.CTk):
         )
 
         if archivo:
-            
             meses = "enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre"
             nombre_archivo = os.path.basename(archivo)
-            
+
             patron = rf"^INTERRUPCIONES-(?:{meses})-\d{{2,4}}\.(xlsx)$"
 
             if re.match(patron, nombre_archivo, flags=re.IGNORECASE):
                 self.ruta_destino.set(archivo)
-                
+
                 # --- EXTRACCIÓN INMEDIATA AL SELECCIONAR EL ARCHIVO ---
                 partes = nombre_archivo.split("-")
                 mes_texto = partes[1].lower()
                 numero_mes = self.meses_a_numeros[mes_texto]
-                
+
                 # Seteamos el número directamente en la caja de texto
                 self.mes_numero_var.set(str(numero_mes))
                 self.mes_texto_var.set(str(mes_texto).upper())
@@ -193,8 +211,8 @@ class ControlSeleccionarArchivos(ctk.CTk):
                 self.mes_numero_var.set("-")  # Resetea el indicador si hay error
                 self.mes_texto_var.set("-")  # Resetea el indicador si hay error
 
-
     """ PROCESAR LOS DATOS DEL FRAME """
+
     def procesar_datos(self):
         origen = self.ruta_origen.get()
         destino = self.ruta_destino.get()
@@ -212,7 +230,8 @@ class ControlSeleccionarArchivos(ctk.CTk):
         try:
             copiar_tabla_filtrada(origen, destino, mes_seleccionado)
             messagebox.showinfo(
-                "Proceso Completado", "Los datos han sido procesados y transferidos exitosamente."
+                "Proceso Completado",
+                "Los datos han sido procesados y transferidos exitosamente.",
             )
             # Limpieza y restauración de controles
             self.ruta_origen.set("")
@@ -220,14 +239,12 @@ class ControlSeleccionarArchivos(ctk.CTk):
             self.mes_numero_var.set("-")
             self.mes_texto_var.set("-")
 
-
         except Exception as e:
             messagebox.showerror("Error al procesar datos", f"Ocurrió un error: {e} ")
             self.ruta_origen.set("")
             self.ruta_destino.set("")
             self.mes_numero_var.set("-")
             self.mes_texto_var.set("-")
-
 
 
 # --- Ejecución de la aplicación ---
