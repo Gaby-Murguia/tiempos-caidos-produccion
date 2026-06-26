@@ -123,7 +123,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
             justify="center",
             state="readonly",
         )
-        self.entry_mes_numero.pack(padx=(39,25), side="left")
+        self.entry_mes_numero.pack(padx=(39, 25), side="left")
 
         # Caja de Texto
         self.entry_mes_texto = ctk.CTkEntry(
