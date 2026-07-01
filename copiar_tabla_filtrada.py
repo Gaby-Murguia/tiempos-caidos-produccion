@@ -4,8 +4,7 @@
 (para dar estilos de manera mas sencilla)"""
 
 import pandas as pd
-import filtrar_dias
-
+from filtrar_dias import filtrar_dias
 
 def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
     """
@@ -84,8 +83,11 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
                 letra = writer.sheets["BD"].cell(row=1, column=i).column_letter
                 writer.sheets["BD"].column_dimensions[letra].width = anchos[col]
 
+            #Se cambia a string
+            mes_numero_str = str(mes_filtrado)
+
             # Llamar a la funcion filtrar por dia
-            filtrar_dias(writer=writer, df_bd=df_final, fila_encabezados=1)
+            filtrar_dias(writer=writer, df_bd=df_final, fila_encabezados=1, mes_num=mes_numero_str)
     
     except PermissionError:
         # Si el archivo está abierto por el usuario u otro programa, forzamos este aviso

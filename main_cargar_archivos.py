@@ -102,9 +102,9 @@ class ControlSeleccionarArchivos(ctk.CTk):
         self.frame_mes.pack(fill="x", padx=10, pady=10)
 
         # Icono de calendario
-        self.lbl_mes = ctk.CTkLabel(self.frame_mes, text="🗓️", font=ctk.CTkFont(size=25))
+        self.lbl_cal = ctk.CTkLabel(self.frame_mes, text="🗓️", font=ctk.CTkFont(size=25))
         # Al usar side="left" dentro de un frame centrado, todos los elementos se forman horizontalmente uno tras otro
-        self.lbl_mes.pack(side="left", padx=(20, 0))
+        self.lbl_cal.pack(side="left", padx=(20, 0))
 
         # Numero (Etiqueta)
         self.lbl_mes = ctk.CTkLabel(
@@ -231,7 +231,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
             copiar_tabla_filtrada(origen, destino, mes_seleccionado)
             messagebox.showinfo(
                 "Proceso Completado",
-                "Los datos han sido procesados y transferidos exitosamente.",
+                "Los datos han sido procesados, transferidos y filtrados exitosamente.",
             )
             # Limpieza y restauración de controles
             self.ruta_origen.set("")
