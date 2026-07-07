@@ -23,7 +23,7 @@ def normalizar_texto(texto):
 def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
     """Toma el DataFrame de la BD, duplica la hoja 'plantilla_dia' para cada día único,
 
-    vuelca los registros, calcula los resúmenes dinámicos de los datos activos
+    vuelca los registros, calcula los resúmenes dinámicos ordenados de mayor a menor
     y genera una matriz dinámica de Máquinas vs Motivos Activos.
     """
     try:
@@ -168,12 +168,10 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                         elif texto_val == "matriz":
                             matriz_fila_inicio = r
                             matriz_col_inicio = c
-
             # =========================================================================
-            # 3. TABLA DINÁMICA: RESUMEN DE MOTIVOS (CON LIMPIEZA PROFUNDA)
+            # 3. TABLA DINÁMICA: RESUMEN DE MOTIVOS (CON LIMPIEZA PROFUNDA Y ORDENADO)
             # =========================================================================
             if col_resumen_motivo is not None:
-                # Limpieza exhaustiva hasta topar con la sección Matriz o el final
                 for r_del in range(fila_encabezados + 1, ws_nuevo_dia.max_row + 1):
                     val_check = ws_nuevo_dia.cell(row=r_del, column=col_resumen_motivo).value
                     if val_check and normalizar_texto(val_check) == "matriz":
@@ -188,17 +186,20 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                 fila_actual_mot = fila_encabezados + 1
                 suma_resumen_motivos = 0.0
 
-                for motivo_act, df_sub in df_dia.groupby("Motivo"):
-                    horas_mot = float(df_sub["Duración"].sum())
-                    if horas_mot >= 0:
-                        celda_m_nom = ws_nuevo_dia.cell(row=fila_actual_mot, column=col_resumen_motivo, value=motivo_act)
+                df_resumen_motivos = df_dia.groupby("Motivo")["Duración"].sum().reset_index()
+                df_resumen_motivos = df_resumen_motivos.sort_values(by="Duración", ascending=False)
+
+                for _, sub_row in df_resumen_motivos.iterrows():
+                    motivo_act = sub_row["Motivo"]
+                    horas_mot = float(sub_row["Duración"])
+                    if horas_mot > 0:
+                        celda_m_nom = ws_nuevo_dia.cell(row=fila_actual_mot, column=col_resumen_motivo, value=str(motivo_act))
                         celda_m_val = ws_nuevo_dia.cell(row=fila_actual_mot, column=col_resumen_motivo + 1, value=horas_mot)
                         celda_m_nom.border = estilo_borde
                         celda_m_val.border = estilo_borde
                         suma_resumen_motivos += horas_mot
                         fila_actual_mot += 1
 
-                # Dibujar fila flotante de TOTAL
                 celda_lbl_mot = ws_nuevo_dia.cell(row=fila_actual_mot, column=col_resumen_motivo, value="TOTAL")
                 celda_val_mot = ws_nuevo_dia.cell(row=fila_actual_mot, column=col_resumen_motivo + 1, value=suma_resumen_motivos)
                 celda_lbl_mot.fill = relleno_gris
@@ -207,10 +208,9 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                 celda_val_mot.border = estilo_borde
 
             # =========================================================================
-            # 4. TABLA DINÁMICA: RESUMEN DE MÁQUINAS (CON LIMPIEZA PROFUNDA)
+            # 4. TABLA DINÁMICA: RESUMEN DE MÁQUINAS (CON LIMPIEZA PROFUNDA Y ORDENADO)
             # =========================================================================
             if col_resumen_maquina is not None and col_maquina_df:
-                # Limpieza exhaustiva hasta topar con la sección Totales o el final
                 for r_del in range(fila_encabezados + 1, ws_nuevo_dia.max_row + 1):
                     val_check = ws_nuevo_dia.cell(row=r_del, column=col_resumen_maquina).value
                     if val_check and normalizar_texto(val_check) == "totales":
@@ -225,27 +225,29 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                 fila_actual_maq = fila_encabezados + 1
                 suma_resumen_maquinas = 0.0
 
-                for maq_act, df_sub in df_dia.groupby(col_maquina_df):
-                    horas_maq = float(df_sub["Duración"].sum())
-                    if horas_maq >= 0:
-                        celda_q_nom = ws_nuevo_dia.cell(row=fila_actual_maq, column=col_resumen_maquina, value=maq_act)
+                df_resumen_maquinas = df_dia.groupby(col_maquina_df)["Duración"].sum().reset_index()
+                df_resumen_maquinas = df_resumen_maquinas.sort_values(by="Duración", ascending=False)
+
+                for _, sub_row in df_resumen_maquinas.iterrows():
+                    maq_act = sub_row[col_maquina_df]
+                    horas_maq = float(sub_row["Duración"])
+                    if horas_maq > 0:
+                        celda_q_nom = ws_nuevo_dia.cell(row=fila_actual_maq, column=col_resumen_maquina, value=str(maq_act))
                         celda_q_val = ws_nuevo_dia.cell(row=fila_actual_maq, column=col_resumen_maquina + 1, value=horas_maq)
                         celda_q_nom.border = estilo_borde
                         celda_q_val.border = estilo_borde
                         suma_resumen_maquinas += horas_maq
                         fila_actual_maq += 1
 
-                # Dibujar fila flotante de TOTAL
                 celda_lbl_maq = ws_nuevo_dia.cell(row=fila_actual_maq, column=col_resumen_maquina, value="TOTAL")
                 celda_val_maq = ws_nuevo_dia.cell(row=fila_actual_maq, column=col_resumen_maquina + 1, value=suma_resumen_maquinas)
-                
                 celda_lbl_maq.fill = relleno_gris
                 celda_lbl_maq.border = estilo_borde
                 celda_val_maq.fill = relleno_gran_total
                 celda_val_maq.border = estilo_borde
 
-            # =========================================================================
-            # 5. MATRIZ DE MOTIVOS Y MÁQUINAS 100% DINÁMICAS
+                        # =========================================================================
+            # 5. MATRIZ DE MOTIVOS Y MÁQUINAS 100% DINÁMICAS (ORDENADO POR FILAS Y COLUMNAS)
             # =========================================================================
             if col_maquina_df and not df_dia.empty:
                 df_matriz = (
@@ -254,25 +256,33 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                     .unstack(fill_value=0)
                 )
 
+                # NUEVO: Ordenar las columnas (Motivos) de mayor a menor impacto global en el día
+                suma_columnas = df_matriz.sum(axis=0).sort_values(ascending=False)
+                df_matriz = df_matriz[suma_columnas.index]
+
+                # NUEVO: Ordenar las filas (Máquinas) de mayor a menor impacto global en el día
+                suma_filas = df_matriz.sum(axis=1).sort_values(ascending=False)
+                df_matriz = df_matriz.reindex(suma_filas.index)
+
                 if (
                     matriz_fila_inicio is not None
                     and matriz_col_inicio is not None
                 ):
-                    # LIMPIEZA TOTAL DE LA MATRIZ (Hacia abajo y hacia la derecha)
-                    # Borramos un bloque garantizado de 40x40 celdas eliminando datos, rellenos y bordes viejos
-                    for r_del in range(matriz_fila_inicio, matriz_fila_inicio + 40):
-                        for c_del in range(matriz_col_inicio, matriz_col_inicio + 40):
-                            # Evitamos borrar la palabra clave "Matriz" de la celda inicial
-                            if r_del == matriz_fila_inicio and c_del == matriz_col_inicio:
-                                continue
-                            ws_nuevo_dia.cell(row=r_del, column=c_del, value="")
-                            ws_nuevo_dia.cell(row=r_del, column=c_del).fill = PatternFill(fill_type=None)
-                            ws_nuevo_dia.cell(row=r_del, column=c_del).border = Border()
-
-                    # Escribir cabeceras horizontales con los motivos del día
                     lista_motivos_activos = df_matriz.columns.tolist()
                     columnas_matriz_motivos = {}
+                    ancho_matriz_total = len(lista_motivos_activos) + 2
 
+                    # RESTAURACIÓN: Limpieza original del archivo base con freno seguro al detectar "total"
+                    for r_del in range(matriz_fila_inicio + 1, ws_nuevo_dia.max_row + 1):
+                        val_izq = ws_nuevo_dia.cell(row=r_del, column=matriz_col_inicio).value
+                        if val_izq and normalizar_texto(val_izq) == "total":
+                            for c_del in range(matriz_col_inicio, matriz_col_inicio + ancho_matriz_total):
+                                ws_nuevo_dia.cell(row=r_del, column=c_del, value="")
+                            break
+                        for c_del in range(matriz_col_inicio, matriz_col_inicio + ancho_matriz_total):
+                            ws_nuevo_dia.cell(row=r_del, column=c_del, value="")
+
+                    # Escribir cabeceras horizontales con los motivos del día ordenados
                     for idx_mot, mot in enumerate(lista_motivos_activos):
                         col_destino = matriz_col_inicio + 1 + idx_mot
                         mot_norm = normalizar_texto(mot)
@@ -288,7 +298,7 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                     celda_encabezado_total.fill = relleno_gris
                     celda_encabezado_total.border = estilo_borde
 
-                    # Escribir filas de máquinas y cruce de datos
+                    # Escribir filas de máquinas ordenadas y cruce de datos
                     fila_actual = matriz_fila_inicio + 1
                     for maquina_nom, fila_series in df_matriz.iterrows():
                         celda_maq = ws_nuevo_dia.cell(row=fila_actual, column=matriz_col_inicio, value=maquina_nom)
@@ -312,13 +322,17 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                         celda_tot_horiz.border = estilo_borde
                         fila_actual += 1
 
-                    # Crear y rellenar la fila final de Totales Verticales de la Matriz (Consolidación Directa de Pandas)
+                    # Crear y rellenar la fila final de Totales Verticales de la Matriz ordenados
                     celda_tot_vert_titulo = ws_nuevo_dia.cell(row=fila_actual, column=matriz_col_inicio, value="TOTAL")
                     celda_tot_vert_titulo.fill = relleno_gris
                     celda_tot_vert_titulo.border = estilo_borde
 
+                    resumen_motivos_limpio = {}
+                    for motivo_act, df_sub in df_dia.groupby("Motivo"):
+                        resumen_motivos_limpio[normalizar_texto(motivo_act)] = float(df_sub["Duración"].sum())
+
                     for (mot_df_norm, col_destino) in columnas_matriz_motivos.items():
-                        total_vert = float(df_dia[df_dia["Motivo"].apply(normalizar_texto) == mot_df_norm]["Duración"].sum())
+                        total_vert = resumen_motivos_limpio.get(mot_df_norm, 0.0)
                         celda_tot_vert = ws_nuevo_dia.cell(row=fila_actual, column=col_destino, value=total_vert)
                         celda_tot_vert.fill = relleno_gris
                         celda_tot_vert.border = estilo_borde
@@ -327,18 +341,22 @@ def filtrar_dias(writer, df_bd, fila_encabezados=1, mes_num=""):
                     celda_gran_total.fill = relleno_gran_total
                     celda_gran_total.border = estilo_borde
 
+
             # =========================================================================
             # 6. INCRUSTADO DE DATOS: Tabla Totales Global (Tiempo vs Eventos)
             # =========================================================================
+            
             for r in range(1, ws_nuevo_dia.max_row + 1):
                 for c in range(1, ws_nuevo_dia.max_column + 1):
                     val_celda = ws_nuevo_dia.cell(row=r, column=c).value
-                    texto_celda = normalizar_texto(val_celda)
-
-                    if texto_celda == "tiempo":
-                        ws_nuevo_dia.cell(row=r, column=c + 1, value=suma_tiempo_total)
-                    elif texto_celda == "eventos":
-                        ws_nuevo_dia.cell(row=r, column=c + 1, value=conteo_total_eventos)
+                    if val_celda is not None:
+                        texto_celda = normalizar_texto(val_celda)
+                        if texto_celda == "tiempo":
+                            celda_tot_t = ws_nuevo_dia.cell(row=r, column=c + 1, value=suma_tiempo_total)
+                            celda_tot_t.border = estilo_borde
+                        elif texto_celda == "eventos":
+                            celda_tot_e = ws_nuevo_dia.cell(row=r, column=c + 1, value=conteo_total_eventos)
+                            celda_tot_e.border = estilo_borde
 
         print("Separación por días procesada correctamente sin errores.")
 
