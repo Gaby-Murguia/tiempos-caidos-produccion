@@ -3,12 +3,25 @@ from tkinter import filedialog
 from tkinter import messagebox
 import re
 import os
+import sys
+import os
 
 from copiar_tabla_filtrada import copiar_tabla_filtrada
 
 # Configuración del tema visual (Estilo moderno)
 ctk.set_appearance_mode("System")  # Detecta si usas modo oscuro o claro en tu PC
 ctk.set_default_color_theme("blue")  # Color de los botones y acentos
+
+#--- Metodo para la ubicacion de los recursos en produccion---
+def resolver_ruta_recurso(ruta_relativa):
+    """Obtiene la ruta absoluta del recurso, compatible con desarrollo y con el ejecutable .exe de PyInstaller."""
+    try:
+        # PyInstaller crea una carpeta temporal en _MEIPASS al ejecutarse
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, ruta_relativa)
+
 
 
 class ControlSeleccionarArchivos(ctk.CTk):
@@ -22,7 +35,11 @@ class ControlSeleccionarArchivos(ctk.CTk):
         self.title("Tiempos Caídos de Producción")
         self.geometry("600x300")
         self.resizable(False, False)
-        self.iconbitmap("resources/eeo.ico")
+
+        # Para que encuentre el recurso en produccion
+        self.iconbitmap(resolver_ruta_recurso("resources/reloj.ico"))
+
+
 
         # Variables para almacenar las rutas de los archivos y el número de mes
         self.ruta_origen = ctk.StringVar()
@@ -230,8 +247,8 @@ class ControlSeleccionarArchivos(ctk.CTk):
         try:
             copiar_tabla_filtrada(origen, destino, mes_seleccionado)
             messagebox.showinfo(
-                "Proceso Completado",
-                "Los datos han sido procesados, transferidos y filtrados exitosamente.",
+                " Proceso Completado",
+                "¡Los datos han sido procesados exitosamente!",
             )
             # Limpieza y restauración de controles
             self.ruta_origen.set("")
@@ -240,7 +257,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
             self.mes_texto_var.set("-")
 
         except Exception as e:
-            messagebox.showerror("Error al procesar datos", f"Ocurrió un error: {e} ")
+            messagebox.showerror(" Error al procesar datos", f"Ocurrió un error: {e} ")
             self.ruta_origen.set("")
             self.ruta_destino.set("")
             self.mes_numero_var.set("-")

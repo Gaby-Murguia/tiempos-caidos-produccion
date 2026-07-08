@@ -1,15 +1,18 @@
-# copiar_tabla_filtrada.py
-
-"""# Requiere pip install xlsxwriter
-(para dar estilos de manera mas sencilla)"""
+"""
+Módulo para la copia y filtrado de tablas de interrupciones diarias.
+Requiere: pip install pandas openpyxl xlwings
+"""
 
 import pandas as pd
 from filtrar_dias import filtrar_dias
+from filtrar_total_mes import procesar_total_mensual
+
 
 def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
-    """
-    Filtra datos de una tabla de Excel por mes, selecciona columnas específicas
-    y las copia a una nueva hoja llamada 'BD' en el archivo de destino.
+    """Filtra datos de una tabla de Excel por mes, selecciona columnas específicas,
+
+    las copia a una nueva hoja llamada 'BD' en el archivo de destino, genera la segmentación
+    diaria y actualiza el libro abierto con el concentrado anual.
 
     Args:
         ruta_origen (str): Ruta al archivo Excel de origen.
@@ -17,11 +20,26 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
         mes_filtrado (int): Número del mes para filtrar (1-12).
     """
     try:
+        # Diccionario para convertir el número de mes a la abreviatura de tu tabla anual
+        map_meses_abreviados = {
+            1: "ENE",
+            2: "FEB",
+            3: "MAR",
+            4: "ABR",
+            5: "MAY",
+            6: "JUN",
+            7: "JUL",
+            8: "AGO",
+            9: "SEP",
+            10: "OCT",
+            11: "NOV",
+            12: "DIC",
+        }
+
         # Leer el archivo de origen
         df_origen = pd.read_excel(ruta_origen)
 
         # Asegurarse de que la columna 'Desde' esté en formato de fecha
-        # Intentar convertir múltiples formatos de fecha si 'Desde' no es directamente reconocible
         df_origen["Desde"] = pd.to_datetime(df_origen["Desde"], errors="coerce")
 
         # Eliminar filas donde la conversión de fecha falló (NaT)
@@ -35,7 +53,6 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
             raise Exception(
                 f"No se encontraron registros de interrupciones para el mes {mes_filtrado} en el archivo de origen."
             )
-
         # Definir las columnas base a copiar
         columnas_base_a_copiar = [
             "Orden",
@@ -50,10 +67,8 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
         ]
 
         # Identificar todas las columnas en df_filtrado que coinciden con las columnas base
-        # Esto maneja columnas duplicadas que pandas podría haber renombrado (ej. 'Personal.1')
         columnas_a_seleccionar = []
         for col_df in df_filtrado.columns:
-            # Extraer el nombre base de la columna (ej. 'Personal' de 'Personal.1')
             base_name = (
                 col_df.split(".")[0]
                 if "." in col_df and col_df.split(".")[1].isdigit()
@@ -71,26 +86,41 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
             for col in df_final.columns
         }
 
-        # Cargar el archivo de destino para verificar las hojas existentes
-        # Intentar escribir en el archivo de Excel
+        # Intentar escribir en el archivo de Excel destino para reportes diarios
         with pd.ExcelWriter(
             ruta_destino, engine="openpyxl", mode="a", if_sheet_exists="replace"
         ) as writer:
             df_final.to_excel(writer, sheet_name="BD", index=False)
 
-            # Se aplica el diccionario directo a la hoja
+            # Aplicar los anchos de columna dinámicos calculados
             for i, col in enumerate(df_final.columns, start=1):
                 letra = writer.sheets["BD"].cell(row=1, column=i).column_letter
                 writer.sheets["BD"].column_dimensions[letra].width = anchos[col]
 
-            #Se cambia a string
             mes_numero_str = str(mes_filtrado)
 
-            # Llamar a la funcion filtrar por dia
-            filtrar_dias(writer=writer, df_bd=df_final, fila_encabezados=1, mes_num=mes_numero_str)
-    
+            # Llamar a la función para segmentar reportes diarios por pestañas
+            filtrar_dias(
+                writer=writer,
+                df_bd=df_final,
+                fila_encabezados=1,
+                mes_num=mes_numero_str,
+            )
+        # 3. LLAMADO DE CONSOLIDACIÓN: Actualiza el Excel Abierto con el resumen del mes
+        if mes_filtrado in map_meses_abreviados:
+            mes_abrev_str = map_meses_abreviados[mes_filtrado]
+            print(f"Iniciando consolidación para la pestaña anual en el mes: {mes_abrev_str}")
+            
+            numero_eventos_real = int(len(df_final))
+
+            # Se procesa la sumatoria mensual directamente sobre el archivo de destino que se acaba de generar
+            procesar_total_mensual(
+                ruta_mes_xlsx=ruta_destino, 
+                mes_abreviado=mes_abrev_str, 
+                conteo_eventos=numero_eventos_real
+            )
+
     except PermissionError:
-        # Si el archivo está abierto por el usuario u otro programa, forzamos este aviso
         raise Exception(
             "No se pudo escribir en el archivo de destino. Puede que el archivo esté abierto en Excel."
         )
