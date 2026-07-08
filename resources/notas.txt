@@ -6,7 +6,7 @@ Shell "C:\Ruta_De_Tu_Proyecto\dist\main_cargar_archivos\main_cargar_archivos.exe
 
 PUSH
 git add .
-git commit -m "Escribe aquí un mensaje sobre tus cambios"
+git commit -m ""
 git push origin main
 
 PULL

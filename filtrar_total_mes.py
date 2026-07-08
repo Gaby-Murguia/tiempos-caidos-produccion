@@ -1,5 +1,5 @@
 """
-Módulo para consolidar sumatorias mensuales y conteo de eventos en el libro abierto 'TOTAL ANUAL'
+Módulo para consolidar sumatorias mensuales y eventos desglosados en el libro abierto 'TOTAL ANUAL'
 utilizando xlwings para interactuar con la sesión activa de Excel.
 Requiere: pip install pandas xlwings
 """
@@ -22,9 +22,9 @@ def normalizar_texto(texto):
 
 
 def procesar_total_mensual(ruta_mes_xlsx, mes_abreviado, conteo_eventos):
-    """Lee la BD del mes seleccionado, realiza las sumatorias grupales
+    """Lee la BD del mes seleccionado, realiza las sumatorias grupales y conteos desglosados
 
-    y actualiza en tiempo real las horas y el total de eventos en el libro abierto.
+    por máquina/motivo, actualizando en tiempo real la pestaña 'TOTAL ANUAL'.
     """
     try:
         print(f"Leyendo origen de datos: {ruta_mes_xlsx}")
@@ -36,6 +36,7 @@ def procesar_total_mensual(ruta_mes_xlsx, mes_abreviado, conteo_eventos):
             df_origen["Duración"], errors="coerce"
         ).fillna(0)
 
+        # Detectar la columna de máquinas de forma flexible
         col_maquina_df = None
         for col_df in df_origen.columns:
             if col_df == "Descripción":
@@ -60,18 +61,14 @@ def procesar_total_mensual(ruta_mes_xlsx, mes_abreviado, conteo_eventos):
                 "No se localizó la columna de Máquinas en la BD de origen."
             )
 
-        # 2. Calcular las sumatorias del mes usando Pandas
-        sumas_maquinas = (
-            df_origen.groupby(col_maquina_df)["Duración"].sum().to_dict()
-        )
-        sumas_motivos = df_origen.groupby("Motivo")["Duración"].sum().to_dict()
+        # 2. Calcular sumatorias (sum) Y conteos (count) detallados usando Pandas en un solo paso
+        g_maq = df_origen.groupby(col_maquina_df)["Duración"].agg(["sum", "count"])
+        dict_maq_horas = {normalizar_texto(k): float(v) for k, v in g_maq["sum"].to_dict().items()}
+        dict_maq_eventos = {normalizar_texto(k): int(v) for k, v in g_maq["count"].to_dict().items()}
 
-        sumas_maquinas_limpio = {
-            normalizar_texto(k): float(v) for k, v in sumas_maquinas.items()
-        }
-        sumas_motivos_limpio = {
-            normalizar_texto(k): float(v) for k, v in sumas_motivos.items()
-        }
+        g_mot = df_origen.groupby("Motivo")["Duración"].agg(["sum", "count"])
+        dict_mot_horas = {normalizar_texto(k): float(v) for k, v in g_mot["sum"].to_dict().items()}
+        dict_mot_eventos = {normalizar_texto(k): int(v) for k, v in g_mot["count"].to_dict().items()}
 
         # 3. Conectarse a la instancia de Excel abierta en tu pantalla
         print("Conectando con el libro de Excel abierto en pantalla...")
@@ -108,66 +105,95 @@ def procesar_total_mensual(ruta_mes_xlsx, mes_abreviado, conteo_eventos):
                         col_motivos_eje = c_idx
                     elif txt_norm == "maq." or txt_norm == "mot.":
                         continue
-                    elif txt_norm == mes_buscado:
+                    elif mes_buscado in txt_norm and ("hrs" in txt_norm or "tiempo" in txt_norm):
                         columna_mes_destino = c_idx
+
+        # Respaldo: Si las cabeceras no tienen "Hrs.", busca la columna simple por el nombre del mes
+        if not columna_mes_destino:
+            for r_idx, fila in enumerate(matriz_valores, start=1):
+                for c_idx, val in enumerate(fila, start=1):
+                    if val is not None:
+                        txt_norm = normalizar_texto(val)
+                        if txt_norm == "maq." or txt_norm == "mot.":
+                            continue
+                        if txt_norm == mes_buscado:
+                            columna_mes_destino = c_idx
+                            break
 
         if not columna_mes_destino:
             raise ValueError(
-                f"No se encontró la columna para el mes '{mes_abreviado}' en la cabecera."
+                f"No se encontró la columna de horas para el mes '{mes_abreviado}' en la cabecera."
             )
 
-        # 5. VOLCAR DATOS EN LA TABLA MÁQUINAS Y TOTAL DE EVENTOS
+        # 5. VOLCAR HORAS Y EVENTOS DESGLOSADOS EN LA TABLA MÁQUINAS
         if fila_inicio_maquinas and col_maquinas_eje:
             r = fila_inicio_maquinas + 1
             while True:
                 val_maq = ws_anual.cells(r, col_maquinas_eje).value
-                
-                # Al llegar al fin de los registros individuales, estampamos las horas y los eventos abajo
-                if val_maq is None or normalizar_texto(val_maq) == "total de hrs.":
-                    # Estampar la suma total de horas calculada por Pandas
-                    ws_anual.cells(r, columna_mes_destino).value = sum(sumas_maquinas_limpio.values())
-                    
-                    # Avanzar dinámicamente a la siguiente fila ("Total de eventos") e inyectar el valor
-                    ws_anual.cells(r + 1, columna_mes_destino).value = int(conteo_eventos)
+                txt_maq_norm = normalizar_texto(val_maq)
+
+                if (
+                    val_maq is None
+                    or txt_maq_norm == "totales"
+                    or txt_maq_norm == "total de hrs."
+                ):
+                    # Sumatoria total inferior de horas (Gris)
+                    ws_anual.cells(r, columna_mes_destino).value = sum(
+                        dict_maq_horas.values()
+                    )
+                    # Sumatoria total inferior de eventos (Verde Claro)
+                    ws_anual.cells(r, columna_mes_destino + 1).value = int(
+                        conteo_eventos
+                    )
                     break
 
-                maq_norm = normalizar_texto(val_maq)
-                if maq_norm in sumas_maquinas_limpio:
-                    ws_anual.cells(r, columna_mes_destino).value = sumas_maquinas_limpio[maq_norm]
+                # Si la máquina tuvo fallas, se inyectan sus horas y sus eventos correspondientes
+                if txt_maq_norm in dict_maq_horas:
+                    ws_anual.cells(r, columna_mes_destino).value = dict_maq_horas[txt_maq_norm]
+                    ws_anual.cells(r, columna_mes_destino + 1).value = dict_maq_eventos[txt_maq_norm]
                 else:
                     ws_anual.cells(r, columna_mes_destino).value = 0
+                    ws_anual.cells(r, columna_mes_destino + 1).value = 0
                 r += 1
 
-        # 6. VOLCAR DATOS EN LA TABLA MOTIVOS Y TOTAL DE EVENTOS
+        # 6. VOLCAR HORAS Y EVENTOS DESGLOSADOS EN LA TABLA MOTIVOS
         if fila_inicio_motivos and col_motivos_eje:
             r = fila_inicio_motivos + 1
             while True:
                 val_mot = ws_anual.cells(r, col_motivos_eje).value
-                
-                # Al llegar al fin de los registros individuales, estampamos las horas y los eventos abajo
-                if val_mot is None or normalizar_texto(val_mot) == "total de hrs.":
-                    # Estampar la suma total de horas calculada por Pandas
-                    ws_anual.cells(r, columna_mes_destino).value = sum(sumas_motivos_limpio.values())
-                    
-                    # Avanzar dinámicamente a la siguiente fila ("Total de eventos") e inyectar el valor
-                    ws_anual.cells(r + 1, columna_mes_destino).value = int(conteo_eventos)
+                txt_mot_norm = normalizar_texto(val_mot)
+
+                if (
+                    val_mot is None
+                    or txt_mot_norm == "totales"
+                    or txt_mot_norm == "total de hrs."
+                ):
+                    # Sumatoria total inferior de horas (Gris)
+                    ws_anual.cells(r, columna_mes_destino).value = sum(
+                        dict_mot_horas.values()
+                    )
+                    # Sumatoria total inferior de eventos (Verde Claro)
+                    ws_anual.cells(r, columna_mes_destino + 1).value = int(
+                        conteo_eventos
+                    )
                     break
 
-                mot_norm = normalizar_texto(val_mot)
-                if mot_norm in sumas_motivos_limpio:
-                    ws_anual.cells(r, columna_mes_destino).value = sumas_motivos_limpio[mot_norm]
+                # Si el motivo tuvo registros, se inyectan sus horas y sus eventos correspondientes
+                if txt_mot_norm in dict_mot_horas:
+                    ws_anual.cells(r, columna_mes_destino).value = dict_mot_horas[txt_mot_norm]
+                    ws_anual.cells(r, columna_mes_destino + 1).value = dict_mot_eventos[txt_mot_norm]
                 else:
                     ws_anual.cells(r, columna_mes_destino).value = 0
+                    ws_anual.cells(r, columna_mes_destino + 1).value = 0
                 r += 1
 
-        # Guardar automáticamente los cambios en el libro activo sin cerrarlo
-        print("Guardando los cambios consolidados en el archivo de control...")
+        # Guardar automáticamente los cambios en el servidor
+        print("Guardando los cambios consolidados en el servidor...")
         wb_anual.save()
-
         print(
-            f"Consolidación completa: Horas y Eventos del mes {mes_abreviado} guardados en TOTAL ANUAL."
+            f"Consolidación detallada de Horas y Eventos para {mes_abreviado} completada con éxito."
         )
 
     except Exception as e:
-        print(f"Error en la consolidación mensual: {e}")
+        print(f"Error en la consolidación mensual detallada: {e}")
         raise e
