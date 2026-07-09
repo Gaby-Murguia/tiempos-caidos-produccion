@@ -257,7 +257,15 @@ class ControlSeleccionarArchivos(ctk.CTk):
             self.mes_texto_var.set("-")
 
         except Exception as e:
-            messagebox.showerror(" Error al procesar datos", f"Ocurrió un error: {e} ")
+            # 1. Extraemos el texto puro del error y removemos comillas residuales
+            mensaje_limpio = str(e).strip("'\"")
+            
+            # 2. SOLUCIÓN PARA QUITAR SIMBOLOS: Convertimos los caracteres de texto "\\n" en saltos de línea físicos reales
+            mensaje_limpio = mensaje_limpio.replace("\\n", "\n")
+            
+            # 3. Desplegar la ventana de diálogo procesada correctamente
+            messagebox.showerror("Error al procesar datos", mensaje_limpio)
+            
             self.ruta_origen.set("")
             self.ruta_destino.set("")
             self.mes_numero_var.set("-")

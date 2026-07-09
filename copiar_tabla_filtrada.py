@@ -133,4 +133,7 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
             f"Una de las columnas requeridas no se encontró en el archivo de origen: {e}"
         )
     except Exception as e:
-        raise Exception(f"Error al procesar el archivo: {e}")
+        # SOLUCIÓN: Extraemos el texto del error de forma limpia sin volver a envolverlo en formato crudo
+        mensaje_limpio = str(e)
+        raise Exception(mensaje_limpio)
+
