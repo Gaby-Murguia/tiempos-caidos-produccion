@@ -99,14 +99,14 @@ def copiar_tabla_filtrada(ruta_origen, ruta_destino, mes_filtrado):
 
             mes_numero_str = str(mes_filtrado)
 
-            # Llamar a la función para segmentar reportes diarios por pestañas
+            # --- LLAMADA A FUNCION para segmentar reportes diarios por pestañas
             filtrar_dias(
                 writer=writer,
                 df_bd=df_final,
                 fila_encabezados=1,
                 mes_num=mes_numero_str,
             )
-        # 3. LLAMADO DE CONSOLIDACIÓN: Actualiza el Excel Abierto con el resumen del mes
+        # --- LLAMADA A FUNCION Actualiza el Excel Abierto con el resumen del mes
         if mes_filtrado in map_meses_abreviados:
             mes_abrev_str = map_meses_abreviados[mes_filtrado]
             print(f"Iniciando consolidación para la pestaña anual en el mes: {mes_abrev_str}")

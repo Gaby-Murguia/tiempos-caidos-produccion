@@ -39,8 +39,6 @@ class ControlSeleccionarArchivos(ctk.CTk):
         # Para que encuentre el recurso en produccion
         self.iconbitmap(resolver_ruta_recurso("resources/reloj.ico"))
 
-
-
         # Variables para almacenar las rutas de los archivos y el número de mes
         self.ruta_origen = ctk.StringVar()
         self.ruta_destino = ctk.StringVar()
@@ -228,7 +226,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
                 self.mes_numero_var.set("-")  # Resetea el indicador si hay error
                 self.mes_texto_var.set("-")  # Resetea el indicador si hay error
 
-    """ PROCESAR LOS DATOS DEL FRAME """
+        """ PROCESAR LOS DATOS DEL FRAME """
 
     def procesar_datos(self):
         origen = self.ruta_origen.get()
@@ -240,32 +238,95 @@ class ControlSeleccionarArchivos(ctk.CTk):
             )
             return
 
-        # Recuperamos el número del mes
-        mes_seleccionado = int(self.mes_numero_var.get())
+        # 1. Recuperamos el número del mes que ya calculó automáticamente el Destino
+        mes_destino_num = int(self.mes_numero_var.get())
 
-        # Lógica para llamar a la función de filtrado
-        try:
-            copiar_tabla_filtrada(origen, destino, mes_seleccionado)
-            messagebox.showinfo(
-                " Proceso Completado",
-                "¡Los datos han sido procesados exitosamente!",
+        # 2. ESCUDO DE VALIDACIÓN: Detectar el mes del archivo de ORIGEN (Soporta nombres completos y abreviaturas)
+        nombre_origen_min = os.path.basename(origen).lower()
+        mes_origen_num = None
+
+        # Diccionario extendido con patrones de búsqueda (Expresiones Regulares) para nombres completos y abreviaturas
+        patrones_meses = {
+            1: r"(enero|ene|january|jan)",
+            2: r"(febrero|feb|february)",
+            3: r"(marzo|mar|march)",
+            4: r"(abril|abr|april|apr)",
+            5: r"(mayo|may|mathematics)",
+            6: r"(junio|jun|june)",
+            7: r"(julio|jul|july)",
+            8: r"(agosto|ago|august|aug)",
+            9: r"(septiembre|setiembre|sep|september)",
+            10: r"(octubre|oct|october)",
+            11: r"(noviembre|nov|november)",
+            12: r"(diciembre|dic|december|dec)"
+        }
+
+        # Escanear el nombre del archivo de origen usando expresiones regulares
+        for mes_num, patron in patrones_meses.items():
+            if re.search(patron, nombre_origen_min):
+                mes_origen_num = mes_num
+                break
+
+        # 3. COMPARACIÓN CRUZADA: Validar coincidencia matemática estricta
+        if mes_origen_num is not None:
+            if mes_origen_num != mes_destino_num:
+                messagebox.showerror(
+                    "Error: Incoherencia de meses",
+                    f"ERROR DE SEGURIDAD: El archivo de origen no corresponde al mes de destino.\n\n"
+                    f"Archivo Origen: '{os.path.basename(origen)}'\n"
+                    f"Archivo Destino: '{os.path.basename(destino)}'\n\n"
+                    f"¡El proceso fue cancelado!",
+                )
+                # Borrar estrictamente los textboxes y regresar los indicadores a "-"
+                self.ruta_origen.set("")
+                self.ruta_destino.set("")
+                self.mes_numero_var.set("-")
+                self.mes_texto_var.set("-")
+                return
+        else:
+            # Si de plano el archivo no contiene ninguna palabra asociada a un mes
+            messagebox.showwarning(
+                "Advertencia de nombre",
+                f"No se pudo identificar el mes en el nombre del archivo de origen:\n'{os.path.basename(origen)}'\n\n"
+                f"Asegúrate manualmente de que corresponda a {self.mes_texto_var.get()} antes de continuar."
             )
-            # Limpieza y restauración de controles
+
+        # Si la validación es exitosa, llamamos a la función de filtrado
+        try:
+            # --- FUNCION FILTRADO: para iniciar las transferencia de datos
+            copiar_tabla_filtrada(origen, destino, mes_destino_num)
+
+            nombre_destino_limpio = os.path.basename(destino) # Nombre del archivo destino sin ruta
+
+             # INTERRUPTOR INTERACTIVO: Preguntar al usuario si desea abrir el reporte generado
+            respuesta = messagebox.askyesno(
+                "Proceso Completado",
+                "¡Los datos han sido procesados exitosamente!\n\n"
+                f"¿Deseas abrir el archivo de Excel: {nombre_destino_limpio} para revisar los reportes diarios?"
+            )
+            
+            # Si presiona "Sí", abrimos el archivo utilizando la aplicación predeterminada de Windows (Excel)
+            if respuesta:
+                print(f"Abriendo archivo generado: {nombre_destino_limpio}")
+                os.startfile(destino)
+
+            # Limpieza y restauración de controles tras ejecución correcta
             self.ruta_origen.set("")
             self.ruta_destino.set("")
             self.mes_numero_var.set("-")
             self.mes_texto_var.set("-")
 
         except Exception as e:
-            # 1. Extraemos el texto puro del error y removemos comillas residuales
+            # Extraemos el texto puro del error y removemos comillas residuales
             mensaje_limpio = str(e).strip("'\"")
             
-            # 2. SOLUCIÓN PARA QUITAR SIMBOLOS: Convertimos los caracteres de texto "\\n" en saltos de línea físicos reales
+            # Convertimos los caracteres de texto "\\n" en saltos de línea físicos reales
             mensaje_limpio = mensaje_limpio.replace("\\n", "\n")
             
-            # 3. Desplegar la ventana de diálogo procesada correctamente
+            # Desplegar la ventana de diálogo procesada correctamente
             messagebox.showerror("Error al procesar datos", mensaje_limpio)
             
+            # Restauración de controles tras capturar el error
             self.ruta_origen.set("")
             self.ruta_destino.set("")
             self.mes_numero_var.set("-")

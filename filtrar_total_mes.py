@@ -79,7 +79,7 @@ def procesar_total_mensual(ruta_mes_xlsx, mes_abreviado, conteo_eventos):
             raise Exception(
                 "No se detecto ningun libro de Excel abierto en pantalla. " +
                 "\n\nPara consolidar los datos mensuales en la tabla anual, asegurate de " +
-                "abrir primero tu archivo central 'Interrupciones 2026' antes de ejecutar el procesamiento."
+                "abrir primero tu archivo central 'Interrupciones' antes de ejecutar el procesamiento."
             )
 
         if "TOTAL ANUAL" not in [sheet.name for sheet in wb_anual.sheets]:
