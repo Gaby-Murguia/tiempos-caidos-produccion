@@ -1,8 +1,6 @@
 # Empaquetado con pyinstaller
 python -m PyInstaller --noconfirm --onedir --windowed --name "Procesador_Interrupciones" --add-data "resources\reloj.ico;resources" --add-data "copiar_tabla_filtrada.py;." --add-data "filtrar_dias.py;." --add-data "filtrar_total_mes.py;." --hidden-import="xlwings" --icon "resources\reloj.ico" main_cargar_archivos.py
 
-#Ejemplo de cómo cambiarlo en tu código VBA:
-Shell "C:\Ruta_De_Tu_Proyecto\dist\main_cargar_archivos\main_cargar_archivos.exe", vbNormalFocus
 
 PUSH
 git add .

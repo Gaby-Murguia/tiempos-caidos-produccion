@@ -4,7 +4,6 @@ from tkinter import messagebox
 import re
 import os
 import sys
-import os
 
 from copiar_tabla_filtrada import copiar_tabla_filtrada
 
@@ -144,7 +143,7 @@ class ControlSeleccionarArchivos(ctk.CTk):
         self.entry_mes_texto = ctk.CTkEntry(
             self.frame_mes,
             textvariable=self.mes_texto_var,
-            width=125,
+            width=120,
             justify="center",
             state="readonly",
         )
@@ -161,6 +160,14 @@ class ControlSeleccionarArchivos(ctk.CTk):
             command=self.procesar_datos,
         )
         self.btn_procesar.pack(pady=25, ipadx=20, ipady=5)
+
+        # --- BARRA DE AVANCE COMPACTA (INICIALIZADA PERO EN SEGUNDO PLANO) ---
+        self.barra_progreso = ctk.CTkProgressBar(
+            self,
+            width=540,
+            mode="indeterminate",
+            determinate_speed=1.5,
+        )
 
     """ Metodos para seleccionar LA RUTA el origen y el destino """
 
@@ -221,7 +228,6 @@ class ControlSeleccionarArchivos(ctk.CTk):
                     "Ejemplo 1: INTERRUPCIONES-MAYO-2026.xlsx\n"
                     "Ejemplo 2: INTERRUPCIONES-Junio-26.xlsx",
                 )
-
                 self.ruta_destino.set("")
                 self.mes_numero_var.set("-")  # Resetea el indicador si hay error
                 self.mes_texto_var.set("-")  # Resetea el indicador si hay error
@@ -291,14 +297,39 @@ class ControlSeleccionarArchivos(ctk.CTk):
                 f"Asegúrate manualmente de que corresponda a {self.mes_texto_var.get()} antes de continuar."
             )
 
-        # Si la validación es exitosa, llamamos a la función de filtrado
+        # 4. COMPORTAMIENTO DINÁMICA: Mostrar la barra de progreso al final
+        self.geometry("600x365")  # Agrandamos la ventana para que quepa la barra
+        self.barra_progreso.pack(pady=10)  # Se inyecta abajo del botón
+        self.btn_procesar.configure(state="disabled", text="⌛ Procesando Datos en Red...")
+        self.barra_progreso.configure(mode="indeterminate")
+        self.barra_progreso.start()
+
+        # 5. LANZAR EL HILO DE TRABAJO EN SEGUNDO PLANO
+        import threading
+        hilo_trabajo = threading.Thread(
+            target=self._ejecutar_transferencia_hilo, 
+            args=(origen, destino, mes_destino_num)
+        )
+        hilo_trabajo.daemon = True
+        hilo_trabajo.start()
+
+    def _ejecutar_transferencia_hilo(self, origen, destino, mes_destino_num):
+        """Rutina interna que corre por detrás para no congelar los controles."""
         try:
             # --- FUNCION FILTRADO: para iniciar las transferencia de datos
             copiar_tabla_filtrada(origen, destino, mes_destino_num)
 
+            # Detener el vaivén y llenar la barra visualmente al 100%
+            self.barra_progreso.stop()
+            self.barra_progreso.configure(mode="determinate")
+            self.barra_progreso.set(1.0)
+            
+            # Forzado inmediato de renderizado gráfico de la barra llena
+            self.update_idletasks()
+
             nombre_destino_limpio = os.path.basename(destino) # Nombre del archivo destino sin ruta
 
-             # INTERRUPTOR INTERACTIVO: Preguntar al usuario si desea abrir el reporte generado
+            # INTERRUPTOR INTERACTIVO: Preguntar al usuario si desea abrir el reporte generado
             respuesta = messagebox.askyesno(
                 "Proceso Completado",
                 "¡Los datos han sido procesados exitosamente!\n\n"
@@ -317,6 +348,10 @@ class ControlSeleccionarArchivos(ctk.CTk):
             self.mes_texto_var.set("-")
 
         except Exception as e:
+            # Detener la barra si ocurre un fallo en el servidor o permisos
+            self.barra_progreso.stop()
+            self.barra_progreso.set(0)
+
             # Extraemos el texto puro del error y removemos comillas residuales
             mensaje_limpio = str(e).strip("'\"")
             
@@ -331,6 +366,15 @@ class ControlSeleccionarArchivos(ctk.CTk):
             self.ruta_destino.set("")
             self.mes_numero_var.set("-")
             self.mes_texto_var.set("-")
+            
+        finally:
+            # Ocultar la barra y compactar la ventana original de forma segura
+            self.barra_progreso.pack_forget()  # Borra la barra de la pantalla
+            self.geometry("600x300")  # Contrae la ventana a su dimensión original de 600x300
+            
+            # Reactivar el botón principal
+            self.barra_progreso.set(0)
+            self.btn_procesar.configure(state="normal", text="▶ Iniciar Transferencia y Filtrado de Datos")
 
 
 # --- Ejecución de la aplicación ---
